@@ -1,20 +1,22 @@
 import React, { useState } from 'react';
 import { User, UserRole } from '../types';
-import { Search, UserPlus, Trash2, Shield, User as UserIcon, X, Save } from 'lucide-react';
+import { Search, UserPlus, Trash2, Shield, User as UserIcon, X, Save, Pencil } from 'lucide-react';
 
 interface UserManagementProps {
   users: User[];
   currentUser: User;
   onAddUser: (user: Omit<User, 'id'>) => void;
+  onEditUser: (user: User) => void;
   onDeleteUser: (id: string) => void;
 }
 
-const UserManagement: React.FC<UserManagementProps> = ({ users, currentUser, onAddUser, onDeleteUser }) => {
+const UserManagement: React.FC<UserManagementProps> = ({ users, currentUser, onAddUser, onEditUser, onDeleteUser }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
   
-  // New User Form State
-  const [newUser, setNewUser] = useState({
+  // User Form State
+  const [formData, setFormData] = useState({
     username: '',
     password: '',
     name: '',
@@ -39,26 +41,59 @@ const UserManagement: React.FC<UserManagementProps> = ({ users, currentUser, onA
     }
   };
 
-  const handleAddSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    // Simple validation
-    if (users.some(u => u.username === newUser.username)) {
-        alert('ชื่อผู้ใช้งาน (Username) นี้มีอยู่ในระบบแล้ว');
-        return;
-    }
+  const handleEditClick = (user: User) => {
+    setEditingUserId(user.id);
+    setFormData({
+        username: user.username,
+        password: user.password || '', 
+        name: user.name,
+        position: user.position,
+        department: user.department,
+        role: user.role
+    });
+    setIsModalOpen(true);
+  };
 
-    onAddUser(newUser);
-    setIsModalOpen(false);
-    setNewUser({
+  const handleModalClose = () => {
+      setIsModalOpen(false);
+      setEditingUserId(null);
+      setFormData({
         username: '',
         password: '',
         name: '',
         position: '',
         department: '',
         role: UserRole.TEACHER
-    });
-    alert('เพิ่มผู้ใช้งานเรียบร้อยแล้ว');
+      });
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    // Check for duplicate username
+    const isDuplicate = users.some(u => 
+        u.username === formData.username && u.id !== editingUserId
+    );
+
+    if (isDuplicate) {
+        alert('ชื่อผู้ใช้งาน (Username) นี้มีอยู่ในระบบแล้ว กรุณาใช้ชื่ออื่น');
+        return;
+    }
+
+    if (editingUserId) {
+        // Edit Mode
+        onEditUser({
+            id: editingUserId,
+            ...formData
+        });
+        alert('แก้ไขข้อมูลผู้ใช้งานเรียบร้อยแล้ว');
+    } else {
+        // Add Mode
+        onAddUser(formData);
+        alert('เพิ่มผู้ใช้งานเรียบร้อยแล้ว');
+    }
+
+    handleModalClose();
   };
 
   const getRoleBadge = (role: UserRole) => {
@@ -88,7 +123,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ users, currentUser, onA
             />
           </div>
           <button 
-            onClick={() => setIsModalOpen(true)}
+            onClick={() => { setEditingUserId(null); setIsModalOpen(true); }}
             className="flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg transition-colors shadow-sm"
           >
               <UserPlus size={18} className="mr-2" /> เพิ่มผู้ใช้งาน
@@ -124,15 +159,24 @@ const UserManagement: React.FC<UserManagementProps> = ({ users, currentUser, onA
                     <td className="px-6 py-4">{user.department}</td>
                     <td className="px-6 py-4">{getRoleBadge(user.role)}</td>
                     <td className="px-6 py-4 text-center">
-                        {user.id !== currentUser.id && (
+                        <div className="flex items-center justify-center space-x-2">
                             <button 
-                                onClick={() => handleDelete(user.id, user.name)}
-                                className="text-slate-400 hover:text-red-500 transition-colors p-1 rounded hover:bg-red-50"
-                                title="ลบผู้ใช้งาน"
+                                onClick={() => handleEditClick(user)}
+                                className="text-slate-400 hover:text-blue-500 transition-colors p-1 rounded hover:bg-blue-50"
+                                title="แก้ไขข้อมูล"
                             >
-                                <Trash2 size={18} />
+                                <Pencil size={18} />
                             </button>
-                        )}
+                            {user.id !== currentUser.id && (
+                                <button 
+                                    onClick={() => handleDelete(user.id, user.name)}
+                                    className="text-slate-400 hover:text-red-500 transition-colors p-1 rounded hover:bg-red-50"
+                                    title="ลบผู้ใช้งาน"
+                                >
+                                    <Trash2 size={18} />
+                                </button>
+                            )}
+                        </div>
                     </td>
                   </tr>
                 ))
@@ -151,29 +195,30 @@ const UserManagement: React.FC<UserManagementProps> = ({ users, currentUser, onA
         </div>
       </div>
 
-      {/* Add User Modal */}
+      {/* Add/Edit User Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
             <div className="bg-white rounded-xl shadow-xl w-full max-w-lg overflow-hidden animate-fade-in-up">
-                <div className="bg-emerald-600 px-6 py-4 flex justify-between items-center">
+                <div className={`${editingUserId ? 'bg-blue-600' : 'bg-emerald-600'} px-6 py-4 flex justify-between items-center`}>
                     <h3 className="text-white font-bold text-lg flex items-center">
-                        <UserPlus className="mr-2" size={20}/> เพิ่มผู้ใช้งานใหม่
+                        {editingUserId ? <Pencil className="mr-2" size={20}/> : <UserPlus className="mr-2" size={20}/>}
+                        {editingUserId ? 'แก้ไขข้อมูลผู้ใช้งาน' : 'เพิ่มผู้ใช้งานใหม่'}
                     </h3>
-                    <button onClick={() => setIsModalOpen(false)} className="text-emerald-100 hover:text-white">
+                    <button onClick={handleModalClose} className="text-white/80 hover:text-white">
                         <X size={24} />
                     </button>
                 </div>
                 
-                <form onSubmit={handleAddSubmit} className="p-6 space-y-4">
+                <form onSubmit={handleSubmit} className="p-6 space-y-4">
                     <div className="grid grid-cols-2 gap-4">
                         <div>
                             <label className="block text-sm font-medium text-slate-700 mb-1">Username <span className="text-red-500">*</span></label>
                             <input 
                                 type="text" 
                                 required
-                                className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                                value={newUser.username}
-                                onChange={(e) => setNewUser({...newUser, username: e.target.value})}
+                                className={`w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:outline-none ${editingUserId ? 'bg-slate-100' : ''}`}
+                                value={formData.username}
+                                onChange={(e) => setFormData({...formData, username: e.target.value})}
                             />
                         </div>
                         <div>
@@ -182,24 +227,23 @@ const UserManagement: React.FC<UserManagementProps> = ({ users, currentUser, onA
                                 type="text" 
                                 required
                                 className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                                value={newUser.password}
-                                onChange={(e) => setNewUser({...newUser, password: e.target.value})}
+                                value={formData.password}
+                                onChange={(e) => setFormData({...formData, password: e.target.value})}
                             />
                         </div>
                     </div>
-
+                    
                     <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1">ชื่อ-นามสกุล <span className="text-red-500">*</span></label>
                         <input 
                             type="text" 
                             required
                             className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                            placeholder="นายรักดี มีวินัย"
-                            value={newUser.name}
-                            onChange={(e) => setNewUser({...newUser, name: e.target.value})}
+                            value={formData.name}
+                            onChange={(e) => setFormData({...formData, name: e.target.value})}
                         />
                     </div>
-                    
+
                     <div className="grid grid-cols-2 gap-4">
                         <div>
                             <label className="block text-sm font-medium text-slate-700 mb-1">ตำแหน่ง</label>
@@ -207,9 +251,8 @@ const UserManagement: React.FC<UserManagementProps> = ({ users, currentUser, onA
                                 type="text" 
                                 required
                                 className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                                placeholder="ครูผู้ช่วย"
-                                value={newUser.position}
-                                onChange={(e) => setNewUser({...newUser, position: e.target.value})}
+                                value={formData.position}
+                                onChange={(e) => setFormData({...formData, position: e.target.value})}
                             />
                         </div>
                         <div>
@@ -218,19 +261,18 @@ const UserManagement: React.FC<UserManagementProps> = ({ users, currentUser, onA
                                 type="text" 
                                 required
                                 className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                                placeholder="วิชาการ"
-                                value={newUser.department}
-                                onChange={(e) => setNewUser({...newUser, department: e.target.value})}
+                                value={formData.department}
+                                onChange={(e) => setFormData({...formData, department: e.target.value})}
                             />
                         </div>
                     </div>
 
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1">สิทธิ์การใช้งาน <span className="text-red-500">*</span></label>
+                        <label className="block text-sm font-medium text-slate-700 mb-1">สิทธิ์การใช้งาน</label>
                         <select 
                             className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white"
-                            value={newUser.role}
-                            onChange={(e) => setNewUser({...newUser, role: e.target.value as UserRole})}
+                            value={formData.role}
+                            onChange={(e) => setFormData({...formData, role: e.target.value as UserRole})}
                         >
                             <option value={UserRole.TEACHER}>ครู / บุคลากร (TEACHER)</option>
                             <option value={UserRole.STAFF}>เจ้าหน้าที่พัสดุ (STAFF)</option>
@@ -241,14 +283,14 @@ const UserManagement: React.FC<UserManagementProps> = ({ users, currentUser, onA
                     <div className="pt-4 flex justify-end space-x-3 border-t border-slate-100 mt-4">
                         <button 
                             type="button"
-                            onClick={() => setIsModalOpen(false)}
+                            onClick={handleModalClose}
                             className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
                         >
                             ยกเลิก
                         </button>
                         <button 
                             type="submit"
-                            className="px-6 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors shadow-sm flex items-center"
+                            className={`px-6 py-2 text-white rounded-lg transition-colors shadow-sm flex items-center ${editingUserId ? 'bg-blue-600 hover:bg-blue-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}
                         >
                             <Save size={18} className="mr-2" /> บันทึก
                         </button>

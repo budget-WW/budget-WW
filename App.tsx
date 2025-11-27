@@ -175,6 +175,16 @@ const App: React.FC = () => {
     updateUsers([...allUsers, newUser]);
   };
 
+  const handleEditUser = (updatedUser: User) => {
+    const newUsers = allUsers.map(u => u.id === updatedUser.id ? updatedUser : u);
+    updateUsers(newUsers);
+    
+    // If editing currently logged in user, update session
+    if (user && user.id === updatedUser.id) {
+        setUser(updatedUser);
+    }
+  };
+
   const handleDeleteUser = (id: string) => {
     const newUsers = allUsers.filter(u => u.id !== id);
     updateUsers(newUsers);
@@ -447,6 +457,7 @@ const App: React.FC = () => {
                 users={allUsers} 
                 currentUser={user} 
                 onAddUser={handleAddUserSystem} 
+                onEditUser={handleEditUser}
                 onDeleteUser={handleDeleteUser} 
              />
           )}
